@@ -1,7 +1,7 @@
 import numpy as np
 
 
-def createCylinderMask(Xp, Yp, xc, yc, R):
+def createCylinderMask(Xp, Yp, xc, yc, R): #pressure center
     solidP = (Xp - xc)**2 + (Yp - yc)**2 <= R**2
     return solidP
 
@@ -20,5 +20,5 @@ def createVelocityMasks(solidP):
     solidU[:, -1] = solidP[:, -1]
     solidV[0, :] = solidP[0, :]
     solidV[-1, :] = solidP[-1, :]
-    
+
     return solidU, solidV
