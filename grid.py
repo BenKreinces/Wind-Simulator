@@ -21,8 +21,8 @@ def createGrid(Lx, Ly, Nx, Ny):
 
 
 def initializeFields(Nx, Ny):
-    p = np.zeros((Ny, Nx))
-    u = np.zeros((Ny, Nx + 1))
-    v = np.zeros((Ny + 1, Nx))
+    p = np.zeros((Ny, Nx)) # Pressure
+    u = np.zeros((Ny, Nx + 1)) # x velocity
+    v = np.zeros((Ny + 1, Nx)) # y velocity
 
     return p, u, v

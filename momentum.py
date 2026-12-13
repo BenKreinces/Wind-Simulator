@@ -29,20 +29,50 @@ def advectionU(u, v, dx, dy):
     # Upwind transported velocities
     uEast = np.where(ue >= 0, uP, uE)
     uWest = np.where(uw >= 0, uW, uP)
-
     uNorth = np.where(vn >= 0, uP, uN)
     uSouth = np.where(vs >= 0, uS, uP)
 
-    # Momentum fluxes
     Fe = ue * uEast
     Fw = uw * uWest
     Fn = vn * uNorth
     Fs = vs * uSouth
 
-    # Net momentum flux per unit volume
-    adv[1:-1, 1:-1] = (
-        (Fe - Fw) / dx
-        + (Fn - Fs) / dy
-    )
+    adv[1:-1, 1:-1] = ((Fe - Fw) / dx + (Fn - Fs) / dy)
+
+    return adv
+
+def advectionV(u, v, dx, dy):
+    # u is vx and v is vy
+    adv = np.zeros_like(v)
+    # Neighboring vertical velocity nodes
+    vP = v[1:-1, 1:-1]
+    vE = v[1:-1, 2:]
+    vW = v[1:-1, :-2]
+    vN = v[2:, 1:-1]
+    vS = v[:-2, 1:-1]
+
+    # Neighboring horizontal velocity nodes
+    uNE = u[1:, 2:-1]
+    uSE = u[:-1, 2:-1]
+    uNW = u[1:, 1:-2]
+    uSW = u[:-1, 1:-2]
+
+    # Advecting velocities at faces
+    vn = (vP + vN) / 2
+    vs = (vP + vS) / 2
+    ue = (uNE + uSE) / 2
+    uw = (uNW + uSW) / 2
+
+    vEast = np.where(ue >= 0, vP, vE)
+    vWest = np.where(uw >= 0, vW, vP)
+    vNorth = np.where(vn >= 0, vP, vN)
+    vSouth = np.where(vs >= 0, vS, vP)
+
+    Fe = ue * vEast
+    Fw = uw * vWest
+    Fn = vn * vNorth
+    Fs = vs * vSouth
+
+    adv[1:-1, 1:-1] = ((Fe - Fw) / dx + (Fn - Fs) / dy)
 
     return adv
