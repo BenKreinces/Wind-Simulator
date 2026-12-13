@@ -178,7 +178,6 @@ print("RMS fluid divergence:",np.sqrt(np.mean(divFinal[fluidP]**2)))
 
 # Obstacle diagnostics
 if obstacleEnabled:
-
     print("\nObstacle diagnostics")
 
     print("Maximum blocked u velocity:",
@@ -293,7 +292,7 @@ plt.streamplot(
 
 plt.title(f"Velocity field at t = {t:.2f} s")
 drawObstacle()
-plt.savefig(f'plots/Velocity{Re}{Nx}{Ny}')
+plt.savefig(f'plots/Velocity{Re:g}{Nx}{Ny}.png')
 
 # Plot 2: Pressure field
 plt.figure(figsize=(10, 5))
@@ -307,7 +306,7 @@ plt.contourf(
 plt.colorbar(label="Pressure (Pa)")
 plt.title(f"Pressure field at t = {t:.2f} s")
 drawObstacle()
-plt.savefig(f'plots/Pressure{Re}{Nx}{Ny}')
+plt.savefig(f'plots/Pressure{Re:g}{Nx}{Ny}.png')
 
 # Plot 3: Initial divergence
 plt.figure(figsize=(10, 5))
@@ -321,7 +320,7 @@ plt.contourf(
 plt.colorbar(label="Divergence (1/s)")
 plt.title("Initial velocity divergence")
 drawObstacle()
-plt.savefig(f'plots/InitialDivergence{Re}{Nx}{Ny}')
+plt.savefig(f'plots/InitialDivergence{Re:g}{Nx}{Ny}.png')
 
 # Plot 4: Final divergence
 plt.figure(figsize=(10, 5))
@@ -335,6 +334,6 @@ plt.contourf(
 plt.colorbar(label="Divergence (1/s)")
 plt.title(f"Velocity divergence at t = {t:.2f} s")
 drawObstacle()
-plt.savefig(f'plots/FinalDivergence{Re}{Nx}{Ny}')
+plt.savefig(f'plots/FinalDivergence{Re:g}{Nx}{Ny}.png')
 
 plt.show()
