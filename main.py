@@ -1,11 +1,16 @@
 import numpy as np
 import matplotlib.pyplot as plt
+import time
 
 from grid import createGrid, initializeFields
 from fluxes import divergence
 from boundary import applyBoundary
-from solver import predictor
-from pressure import solvePressure, correctVelocity
+from solver import predictor, calculateTimeStep
+from pressure import (
+    buildPressureMatrix,
+    solvePressure,
+    correctVelocity
+)
 
 
 # Domain parameters
@@ -25,9 +30,9 @@ U0 = 1.0
 
 
 # Time parameters
-dt = 0.01
-steps = 1000
+tEnd = 10.0
 t = 0.0
+step = 0
 
 
 # Create computational grid
@@ -41,6 +46,18 @@ p, u, v = initializeFields(Nx, Ny)
 
 u[:, :] = U0
 v[:, :] = 0.0
+
+
+# Build pressure matrix once
+matrixStart = time.perf_counter()
+
+A = buildPressureMatrix(Nx, Ny, dx, dy)
+
+matrixTime = time.perf_counter() - matrixStart
+
+print("Pressure matrix shape:", A.shape)
+print("Nonzero matrix entries:", A.nnz)
+print(f"Matrix construction time: {matrixTime:.6f} s")
 
 
 # Introduce velocity disturbance
@@ -60,64 +77,45 @@ divBeforeHistory = []
 divAfterHistory = []
 
 
-# Time evolution
-for i in range(steps):
+# Timing
+startTime = time.perf_counter()
+pressureTime = 0.0
 
-    # Apply boundary conditions
+while t < tEnd:
+
     u, v = applyBoundary(u, v, U0)
 
-    # Calculate intermediate velocities
-    uStar, vStar = predictor(
-        u, v, dx, dy, nu, dt
-    )
+    dt = calculateTimeStep(u, v, dx, dy, nu)
 
-    # Apply intermediate velocity boundary conditions
-    uStar, vStar = applyBoundary(
-        uStar, vStar, U0, predictor=True
-    )
+    # Prevent overshooting the final simulation time
+    dt = min(dt, tEnd - t)
 
-    # Divergence before pressure correction
-    divBefore = divergence(uStar, vStar, dx, dy)
+    uStar, vStar = predictor(u, v, dx, dy, nu, dt)
 
-    # Solve pressure Poisson equation
-    p = solvePressure(
-        p, uStar, vStar, dx, dy, rho, dt
-    )
+    uStar, vStar = applyBoundary(uStar, vStar, U0, predictor=True)
 
-    # Correct velocities using pressure gradient
-    u, v = correctVelocity(
-        uStar, vStar, p, dx, dy, rho, dt
-    )
+    p = solvePressure(p, uStar, vStar, dx, dy, rho, dt, A)
 
-    # Reapply boundary conditions
+    u, v = correctVelocity(uStar, vStar, p, dx, dy, rho, dt)
+
     u, v = applyBoundary(u, v, U0)
 
-    # Divergence after pressure correction
-    divAfter = divergence(u, v, dx, dy)
-
-    # Advance time
     t += dt
+    step += 1
 
-    # Store diagnostics
-    timeHistory.append(t)
-
-    divBeforeHistory.append(
-        np.max(np.abs(divBefore))
-    )
-
-    divAfterHistory.append(
-        np.max(np.abs(divAfter))
-    )
-
-    # Print diagnostics
-    if i < 10 or (i + 1) % 100 == 0:
+    if step % 100 == 0:
+        div = divergence(u, v, dx, dy)
 
         print(
-            f"Step: {i + 1}/{steps} | "
-            f"Time: {t:.2f} s | "
-            f"Before: {np.max(np.abs(divBefore)):.6e} | "
-            f"After: {np.max(np.abs(divAfter)):.6e}"
+            f"Step: {step} | "
+            f"Time: {t:.4f} s | "
+            f"dt: {dt:.6f} s | "
+            f"Divergence: {np.max(np.abs(div)):.6e}"
         )
+
+
+# Total simulation runtime
+simulationTime = time.perf_counter() - startTime
 
 
 # Interpolate velocities to cell centers
@@ -128,10 +126,13 @@ vCenter = (v[:-1, :] + v[1:, :]) / 2
 velocityMagnitude = np.sqrt(uCenter**2 + vCenter**2)
 
 
-# Final diagnostics
+# Final divergence
 divFinal = divergence(u, v, dx, dy)
 
+
+# Final diagnostics
 print("\nSimulation complete")
+
 print("Maximum u:", np.max(u))
 print("Minimum u:", np.min(u))
 print("Maximum absolute v:", np.max(np.abs(v)))
@@ -140,6 +141,32 @@ print("Maximum divergence:", np.max(np.abs(divFinal)))
 
 print("Interior maximum divergence:",
       np.max(np.abs(divFinal[1:-1, 1:-1])))
+
+
+# Mass flow diagnostics
+massFlowIn = rho * np.sum(u[:, 0]) * dy
+massFlowOut = rho * np.sum(u[:, -1]) * dy
+
+print("\nMass conservation")
+print(f"Inlet mass flow: {massFlowIn:.8f} kg/s")
+print(f"Outlet mass flow: {massFlowOut:.8f} kg/s")
+print(f"Mass flow imbalance: {massFlowIn - massFlowOut:.6e} kg/s")
+
+
+# Performance diagnostics
+print("\nPerformance")
+print(f"Grid resolution: {Nx} x {Ny}")
+print(f"Pressure unknowns: {Nx * Ny}")
+print(f"Matrix construction time: {matrixTime:.6f} s")
+print(f"Simulation runtime: {simulationTime:.6f} s")
+print(f"Total pressure solver time: {pressureTime:.6f} s")
+print(f"Average time per step: {simulationTime / steps:.6f} s")
+print(f"Average pressure solve: {pressureTime / steps:.6f} s")
+
+print(
+    f"Percentage of runtime spent solving pressure: "
+    f"{100 * pressureTime / simulationTime:.2f}%"
+)
 
 
 # Plot 1: Velocity magnitude and streamlines
@@ -237,6 +264,5 @@ plt.title("Mass conservation over time")
 plt.legend()
 plt.grid(True, which="both", alpha=0.3)
 plt.tight_layout()
-
 
 plt.show()

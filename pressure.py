@@ -1,74 +1,71 @@
 import numpy as np
+from scipy.sparse import lil_matrix
+from scipy.sparse.linalg import cg
+
 from fluxes import divergence
 
 
-def solvePressure(p, uStar, vStar, dx, dy, rho, dt,
+def buildPressureMatrix(Nx, Ny, dx, dy):
+    
+    N = Nx * Ny
+    A = lil_matrix((N, N))
+    ax = 1 / dx**2
+    ay = 1 / dy**2
+
+    for j in range(Ny):
+        for i in range(Nx):
+            k = j * Nx + i
+            diagonal = 0.0
+
+            # West neighbor
+            if i > 0:
+                A[k, k - 1] = -ax
+                diagonal += ax
+            # East neighbor
+            if i < Nx - 1:
+                A[k, k + 1] = -ax
+                diagonal += ax
+            else:
+                # Fixed zero pressure at outlet face
+                diagonal += 2 * ax
+            # South neighbor
+            if j > 0:
+                A[k, k - Nx] = -ay
+                diagonal += ay
+            # North neighbor
+            if j < Ny - 1:
+                A[k, k + Nx] = -ay
+                diagonal += ay
+
+            # Central coefficient
+            A[k, k] = diagonal
+    return A.tocsr()
+
+
+def solvePressure(p, uStar, vStar, dx, dy, rho, dt, A,
                   tolerance=0.0001, maxIterations=10000):
 
-    rhs = rho / dt * divergence(uStar, vStar, dx, dy)
+    # Right-hand side of negative Poisson equation
+    rhs = -rho / dt * divergence(uStar, vStar, dx, dy)
 
-    p = p.copy()
+    # Convert 2D field into 1D vector
+    b = rhs.ravel()
 
-    # Initialize neighboring cell coefficients
-    aE = np.full_like(p, 1 / dx**2)
-    aW = np.full_like(p, 1 / dx**2)
-    aN = np.full_like(p, 1 / dy**2)
-    aS = np.full_like(p, 1 / dy**2)
+    # Solve using Conjugate Gradient
+    pVector, info = cg(
+        A,
+        b,
+        x0=p.ravel(),
+        rtol=0.0,
+        atol=tolerance,
+        maxiter=maxIterations
+    )
 
-    # Zero pressure gradient boundaries
-    aW[:, 0] = 0
-    aS[0, :] = 0
-    aN[-1, :] = 0
+    if info != 0:
+        print(f"Warning: CG pressure solver failed, info={info}")
 
-    # Outlet boundary
-    aE[:, -1] = 0
-
-    # Central cell coefficient
-    aP = aE + aW + aN + aS
-
-    # Fixed zero pressure at outlet face
-    aP[:, -1] += 2 / dx**2
-
-    error = np.inf
-    iteration = 0
-
-    while error > tolerance and iteration < maxIterations:
-
-        pOld = p.copy()
-
-        # Neighboring pressure contributions
-        neighbors = np.zeros_like(p)
-
-        # East
-        neighbors[:, :-1] += aE[:, :-1] * pOld[:, 1:]
-
-        # West
-        neighbors[:, 1:] += aW[:, 1:] * pOld[:, :-1]
-
-        # North
-        neighbors[:-1, :] += aN[:-1, :] * pOld[1:, :]
-
-        # South
-        neighbors[1:, :] += aS[1:, :] * pOld[:-1, :]
-
-        # Calculate Poisson equation residual
-        residual = neighbors - aP * pOld - rhs
-
-        # Check convergence using the residual
-        error = np.max(np.abs(residual))
-
-        if error <= tolerance:
-            break
-
-        # Jacobi pressure update
-        p = (neighbors - rhs) / aP
-
-        iteration += 1
-
-    if error > tolerance:
-        print("Warning: pressure solver did not converge")
-
-    return p
+    # Convert pressure vector back to 2D field
+    return pVector.reshape(p.shape)
 
 
 def correctVelocity(uStar, vStar, p, dx, dy, rho, dt):
