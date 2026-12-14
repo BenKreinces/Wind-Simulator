@@ -22,7 +22,7 @@ Nx = 160 #x grid cells
 Ny = 80 #y grid cells
 
 rho = 1.225 #fluid density
-nu = 0.05 #kinematic velocity
+nu = 0.0005 #kinematic velocity
 
 U0 = 1.0 #inlet velocity 
 
